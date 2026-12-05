@@ -17,6 +17,12 @@ import {
 import "@xyflow/react/dist/style.css";
 import { api, Asset, Page, Script, Job, key } from "../../../api";
 import { ErrorBox } from "../../../components";
+import {
+  usePersistentToggle,
+  NAV_COLLAPSED_KEY,
+  PALETTE_COLLAPSED_KEY,
+  PROPS_COLLAPSED_KEY,
+} from "../../../hooks";
 import AudioPicker from "./AudioPicker";
 import { configureReferenceVoice, referenceVoice, type Data, type StudioNode, type Document } from "./audioGraph";
 
@@ -124,6 +130,20 @@ export default function Canvas() {
     [job, setJob] = useState<Job | null>(null),
     [submitting, setSubmitting] = useState(false),
     [uploadingAudio, setUploadingAudio] = useState(false);
+  const [navCollapsed, setNavCollapsed] = usePersistentToggle(NAV_COLLAPSED_KEY),
+    [paletteCollapsed, setPaletteCollapsed] = usePersistentToggle(
+      PALETTE_COLLAPSED_KEY,
+    ),
+    [propsCollapsed, setPropsCollapsed] = usePersistentToggle(
+      PROPS_COLLAPSED_KEY,
+    );
+  const focusMode = navCollapsed && paletteCollapsed && propsCollapsed;
+  function toggleFocus() {
+    const next = !focusMode;
+    setNavCollapsed(next);
+    setPaletteCollapsed(next);
+    setPropsCollapsed(next);
+  }
   const current = useRef(doc),
     title = useRef(name),
     revision = useRef(1),
@@ -397,6 +417,14 @@ export default function Canvas() {
           </span>
         </div>
         <div className="actions">
+          <button
+            className={focusMode ? "focus-toggle on" : "focus-toggle"}
+            aria-pressed={focusMode}
+            title="同时收起导航栏、节点栏和属性栏，让画布占满屏幕"
+            onClick={toggleFocus}
+          >
+            {focusMode ? "退出专注" : "⛶ 专注模式"}
+          </button>
           <button onClick={() => setListMode(!listMode)}>
             {listMode ? "画布模式" : "列表模式"}
           </button>
@@ -451,18 +479,45 @@ export default function Canvas() {
           </button>
         </div>
       )}
-      <div className="canvas-body">
+      <div
+        className={
+          "canvas-body" +
+          (paletteCollapsed ? " palette-collapsed" : "") +
+          (propsCollapsed ? " props-collapsed" : "")
+        }
+      >
         <div className="node-palette">
-          <p className="nav-label">添加节点</p>
+          <div className="panel-head">
+            <p className="nav-label">添加节点</p>
+            <button
+              className="icon collapse-toggle"
+              aria-label={paletteCollapsed ? "展开节点栏" : "收起节点栏"}
+              aria-expanded={!paletteCollapsed}
+              title={paletteCollapsed ? "展开节点栏" : "收起节点栏"}
+              onClick={() => setPaletteCollapsed(!paletteCollapsed)}
+            >
+              {paletteCollapsed ? "»" : "«"}
+            </button>
+          </div>
           {Object.entries(kinds).map(([kind, v]) => (
-            <button key={kind} disabled={!loaded} onClick={() => add(kind)}>
+            <button
+              key={kind}
+              disabled={!loaded}
+              onClick={() => add(kind)}
+              aria-label={v.label}
+              title={paletteCollapsed ? v.label : undefined}
+            >
               <span>{v.icon}</span>
-              {v.label}
+              <em className="palette-text">{v.label}</em>
             </button>
           ))}
           <hr />
-          <button onClick={undo}>↶ 撤销</button>
-          <button onClick={redo}>↷ 重做</button>
+          <button onClick={undo} aria-label="↶ 撤销" title="撤销">
+            ↶ <em className="palette-text">撤销</em>
+          </button>
+          <button onClick={redo} aria-label="↷ 重做" title="重做">
+            ↷ <em className="palette-text">重做</em>
+          </button>
           <p className="muted small">连线整理思路，点击执行后才会运行。</p>
         </div>
         <div className="canvas-stage">
@@ -485,6 +540,7 @@ export default function Canvas() {
               </div>
             ) : (
               <ReactFlow<StudioNode>
+                colorMode="dark"
                 nodes={doc.nodes.map((n) => ({
                   ...n,
                   selected: n.id === selected,
@@ -542,9 +598,9 @@ export default function Canvas() {
                 deleteKeyCode={["Backspace", "Delete"]}
                 selectionOnDrag
               >
-                <Background gap={22} color="#dce4e3" />
+                <Background gap={22} color="#2a3038" />
                 <Controls />
-                <MiniMap pannable zoomable nodeColor="#b8c9c2" />
+                <MiniMap pannable zoomable nodeColor="#3a414b" maskColor="rgba(0,0,0,0.55)" />
                 {!doc.nodes.length && (
                   <div className="canvas-empty">
                     <span>⌘</span>
@@ -557,7 +613,28 @@ export default function Canvas() {
               </ReactFlow>
             ))}
         </div>
-        <div className="property-panel">
+        {propsCollapsed && (
+          <button
+            className="props-rail"
+            aria-label="展开属性栏"
+            aria-expanded={false}
+            title="展开属性栏"
+            onClick={() => setPropsCollapsed(false)}
+          >
+            <span>‹</span>
+            <em>属性{node ? " · " + kinds[node.data.kind].label : ""}</em>
+          </button>
+        )}
+        <div className="property-panel" hidden={propsCollapsed}>
+          <button
+            className="icon collapse-toggle props-collapse"
+            aria-label="收起属性栏"
+            aria-expanded={true}
+            title="收起属性栏"
+            onClick={() => setPropsCollapsed(true)}
+          >
+            »
+          </button>
           {node ? (
             <>
               <p className="eyebrow">节点设置</p>

@@ -10,6 +10,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { api, User } from "./api";
+import { usePersistentToggle, NAV_COLLAPSED_KEY } from "./hooks";
 import "./style.css";
 const Home = lazy(() => import("./pages/Home"));
 const Scripts = lazy(() => import("./pages/Scripts"));
@@ -22,6 +23,26 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Canvas = lazy(() => import("./pages/Creator/Canvas"));
 const Canvases = lazy(() => import("./pages/Canvases"));
 const Compose = lazy(() => import("./pages/Compose"));
+const NAV_GROUPS: [string, [string, string, string][]][] = [
+  ["工作空间", [["/", "◫", "工作台"]]],
+  [
+    "创作",
+    [
+      ["/canvases", "⌘", "创作画布"],
+      ["/scripts", "▤", "剧本与分镜"],
+      ["/assets", "▧", "素材库"],
+    ],
+  ],
+  [
+    "生成",
+    [
+      ["/images", "✧", "文生图"],
+      ["/compose", "▶", "视频生成"],
+      ["/jobs", "◷", "任务中心"],
+    ],
+  ],
+  ["系统", [["/settings", "⚙", "账号与服务配置"]]],
+];
 function Login({ onLogin }: { onLogin: (u: User) => void }) {
   const [name, setName] = useState(""),
     [password, setPassword] = useState(""),
@@ -31,7 +52,10 @@ function Login({ onLogin }: { onLogin: (u: User) => void }) {
     <div className="login-screen">
       <div className="login-intro">
         <div className="brand">
-          ◈ 镜序 <small>STORYFRAME</small>
+          <span className="brand-mark">◈</span>
+          <span>
+            镜序<small>STORYFRAME STUDIO</small>
+          </span>
         </div>
         <p className="eyebrow">短剧创作工作台</p>
         <h1>
@@ -114,6 +138,9 @@ function App() {
   const [user, setUser] = useState<User | null>(null),
     [ready, setReady] = useState(false);
   const location = useLocation();
+  const [navCollapsed, setNavCollapsed] = usePersistentToggle(
+    NAV_COLLAPSED_KEY,
+  );
   useEffect(() => {
     api<User>("auth/me/")
       .then(setUser)
@@ -123,40 +150,54 @@ function App() {
   if (!ready) return <div className="loading">正在打开工作室…</div>;
   if (!user) return <Login onLogin={setUser} />;
   return (
-    <div className="shell">
+    <div className={"shell" + (navCollapsed ? " nav-collapsed" : "")}>
       <aside>
-        <Link to="/" className="brand">
-          ◈ 镜序<small>短剧创作工作台</small>
-        </Link>
+        <div className="aside-head">
+          <Link to="/" className="brand" title="镜序 · 工作台">
+            <span className="brand-mark">◈</span>
+            <span className="brand-text">
+              镜序<small>短剧创作工作台</small>
+            </span>
+          </Link>
+          <button
+            className="icon collapse-toggle"
+            aria-label={navCollapsed ? "展开侧边栏" : "收起侧边栏"}
+            aria-expanded={!navCollapsed}
+            title={navCollapsed ? "展开侧边栏" : "收起侧边栏"}
+            onClick={() => setNavCollapsed(!navCollapsed)}
+          >
+            {navCollapsed ? "»" : "«"}
+          </button>
+        </div>
         <div className="workspace">
           <span className="workspace-icon">镜</span>
           <div>
             个人创作空间<small>轻量 · 专注 · 有序</small>
           </div>
         </div>
-        <p className="nav-label">工作空间</p>
         <nav>
-          {[
-            ["/", "◫", "工作台"],
-            ["/canvases", "⌘", "创作画布"],
-            ["/scripts", "▤", "剧本与分镜"],
-            ["/assets", "▧", "素材库"],
-            ["/images", "✧", "文生图"],
-            ["/compose", "▶", "视频生成"],
-            ["/jobs", "◷", "任务中心"],
-            ["/settings", "⚙", "账号与服务配置"],
-          ].map(([to, icon, title]) => (
-            <NavLink key={to} to={to} end={to === "/"}>
-              <span>{icon}</span>
-              {title}
-            </NavLink>
+          {NAV_GROUPS.map(([group, links]) => (
+            <div className="nav-group" key={group}>
+              <p className="nav-label">{group}</p>
+              {links.map(([to, icon, title]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === "/"}
+                  title={navCollapsed ? title : undefined}
+                >
+                  <span>{icon}</span>
+                  <em className="nav-text">{title}</em>
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="aside-foot">
           <div className="avatar">
             {user.username.slice(0, 1).toUpperCase()}
           </div>
-          <div>
+          <div className="aside-user">
             {user.name || user.username}
             <small>{user.is_admin ? "工作室管理员" : "创作者"}</small>
           </div>
@@ -175,7 +216,7 @@ function App() {
       <main>
         <header className="topbar">
           <span>
-            工作室 <i>/</i>{" "}
+            <span className="crumb-root">工作室</span> <i>/</i>{" "}
             {location.pathname.startsWith("/creator")
               ? "创作画布"
               : location.pathname.startsWith("/scripts/")
@@ -194,7 +235,9 @@ function App() {
                     }[location.pathname] || "创作空间")}
           </span>
           <div className="top-right">
-            <span className="status-dot" /> 任务按队列依次处理{" "}
+            <span className="queue-pill">
+              <span className="status-dot" /> 任务按队列依次处理
+            </span>
             {user.is_admin && (
               <a href="/admin/" target="_blank" rel="noreferrer">
                 系统管理 ↗

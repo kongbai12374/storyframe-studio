@@ -1,0 +1,541 @@
+/* 镜序管理后台 · 深色影视工作室主题
+   只覆盖 Django admin 自带的 CSS 变量与少量结构样式，不改变任何行为。 */
+:root,
+html[data-theme="light"],
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --sf-bg: #0d0f12;
+  --sf-surface: #15181d;
+  --sf-surface-2: #1b1f25;
+  --sf-surface-3: #232830;
+  --sf-line: #262b33;
+  --sf-line-strong: #353c46;
+  --sf-text: #ebe7df;
+  --sf-text-2: #b9b5ad;
+  --sf-muted: #868b94;
+  --sf-gold: #d9a55b;
+  --sf-gold-hi: #ebbd78;
+  --sf-gold-dim: rgba(217, 165, 91, 0.14);
+  --sf-red: #e57a6a;
+  --sf-green: #74c69d;
+  --sf-blue: #79aee0;
+
+  --primary: var(--sf-gold);
+  --secondary: var(--sf-surface);
+  --accent: var(--sf-gold);
+  --primary-fg: #1a1408;
+
+  --body-fg: var(--sf-text-2);
+  --body-bg: var(--sf-bg);
+  --body-quiet-color: var(--sf-muted);
+  --body-medium-color: var(--sf-text-2);
+  --body-loud-color: var(--sf-text);
+
+  --header-color: var(--sf-text-2);
+  --header-branding-color: var(--sf-text);
+  --header-bg: var(--sf-surface);
+  --header-link-color: var(--sf-text);
+
+  --breadcrumbs-fg: var(--sf-muted);
+  --breadcrumbs-link-fg: var(--sf-text-2);
+  --breadcrumbs-bg: var(--sf-bg);
+
+  --link-fg: var(--sf-gold);
+  --link-hover-color: var(--sf-gold-hi);
+  --link-selected-fg: var(--sf-gold-hi);
+
+  --hairline-color: var(--sf-line);
+  --border-color: var(--sf-line-strong);
+
+  --error-fg: var(--sf-red);
+  --message-success-bg: rgba(116, 198, 157, 0.12);
+  --message-warning-bg: rgba(217, 165, 91, 0.14);
+  --message-error-bg: rgba(229, 122, 106, 0.14);
+
+  --darkened-bg: var(--sf-surface-2);
+  --selected-bg: var(--sf-surface-3);
+  --selected-row: rgba(217, 165, 91, 0.1);
+
+  --button-fg: #1a1408;
+  --button-bg: var(--sf-gold);
+  --button-hover-bg: var(--sf-gold-hi);
+  --default-button-bg: var(--sf-gold);
+  --default-button-hover-bg: var(--sf-gold-hi);
+  --close-button-bg: var(--sf-surface-3);
+  --close-button-hover-bg: var(--sf-line-strong);
+  --delete-button-bg: #b4503f;
+  --delete-button-hover-bg: #cc5f4c;
+
+  --object-tools-fg: #1a1408;
+  --object-tools-bg: var(--sf-gold);
+  --object-tools-hover-bg: var(--sf-gold-hi);
+
+  --font-family-primary: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-family-monospace: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
+body {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(217, 165, 91, 0.07), transparent 60%),
+    var(--sf-bg);
+  min-height: 100vh;
+}
+
+/* 顶栏 */
+#header {
+  background: var(--sf-surface);
+  border-bottom: 1px solid var(--sf-line);
+  padding: 14px 32px;
+  min-height: 64px;
+}
+#site-name a.sf-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--sf-text);
+  font-weight: 650;
+  letter-spacing: 1px;
+}
+.sf-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(140deg, var(--sf-gold-hi), #a8743a);
+  color: #1a1408;
+  font-size: 18px;
+  box-shadow: 0 6px 18px rgba(217, 165, 91, 0.25);
+}
+.sf-brand-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.sf-brand-text small {
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  color: var(--sf-muted);
+  font-weight: 500;
+  margin-top: 3px;
+}
+#user-tools {
+  font-size: 12px;
+  color: var(--sf-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+#user-tools a,
+#logout-form button {
+  color: var(--sf-text-2);
+  border-bottom: 0;
+}
+#user-tools a:hover,
+#logout-form button:hover {
+  color: var(--sf-gold-hi);
+  text-decoration: none;
+}
+#user-tools strong {
+  color: var(--sf-text);
+}
+#user-tools a.sf-studio-link {
+  margin-right: 16px;
+  padding: 6px 12px;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 999px;
+  color: var(--sf-gold);
+}
+#user-tools a.sf-studio-link:hover {
+  border-color: var(--sf-gold);
+  background: var(--sf-gold-dim);
+}
+
+/* 面包屑 */
+div.breadcrumbs {
+  background: transparent;
+  border-bottom: 1px solid var(--sf-line);
+  padding: 12px 32px;
+  font-size: 12px;
+}
+div.breadcrumbs a {
+  color: var(--sf-text-2);
+}
+div.breadcrumbs a:hover {
+  color: var(--sf-gold-hi);
+}
+
+/* 主体 */
+#content {
+  padding: 28px 32px;
+}
+#content h1 {
+  color: var(--sf-text);
+  font-weight: 650;
+  font-size: 22px;
+  letter-spacing: 0.5px;
+}
+#content h2 {
+  color: var(--sf-text);
+}
+
+/* 侧栏导航 */
+#nav-sidebar {
+  background: var(--sf-surface);
+  border-right: 1px solid var(--sf-line);
+}
+#toggle-nav-sidebar {
+  background: var(--sf-surface);
+  border-right: 1px solid var(--sf-line);
+  color: var(--sf-muted);
+}
+#nav-filter {
+  background: var(--sf-surface-2);
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 8px;
+  color: var(--sf-text);
+}
+#nav-sidebar .current-model {
+  background: var(--sf-gold-dim);
+}
+#nav-sidebar .current-model a {
+  color: var(--sf-gold-hi);
+}
+
+/* 模块卡片 */
+.module,
+#changelist .changelist-form-container,
+.inline-group {
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.module h2,
+.module caption,
+.inline-group h2 {
+  background: var(--sf-surface-2);
+  color: var(--sf-gold);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.module h2 a,
+.module caption a {
+  color: var(--sf-gold);
+}
+#content-main .module table {
+  width: 100%;
+}
+.dashboard .module table th,
+.dashboard .module table td {
+  padding: 11px 16px;
+}
+.dashboard #content {
+  max-width: 1200px;
+}
+.dashboard .module table th a {
+  color: var(--sf-text);
+  font-weight: 500;
+}
+.addlink,
+.changelink,
+.viewlink {
+  color: var(--sf-text-2);
+}
+
+/* 最近操作 */
+#recent-actions-module {
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  padding-bottom: 8px;
+}
+#recent-actions-module h3 {
+  color: var(--sf-muted);
+  padding: 0 16px;
+}
+#recent-actions-module ul {
+  padding: 0 16px 0 34px;
+}
+
+/* 表格 */
+table {
+  border-color: var(--sf-line);
+}
+thead th,
+tfoot td {
+  background: var(--sf-surface-2);
+  color: var(--sf-muted);
+  border-bottom: 1px solid var(--sf-line);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+thead th a:link,
+thead th a:visited {
+  color: var(--sf-muted);
+}
+td,
+th {
+  border-bottom: 1px solid var(--sf-line);
+}
+#result_list tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+#result_list tbody th a {
+  color: var(--sf-text);
+  font-weight: 500;
+}
+#result_list tbody th a:hover {
+  color: var(--sf-gold-hi);
+}
+
+/* 列表页工具区 */
+#toolbar {
+  background: var(--sf-surface-2);
+  border-bottom: 1px solid var(--sf-line);
+  padding: 12px 14px;
+}
+#toolbar #searchbar {
+  background: var(--sf-bg);
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 8px;
+  color: var(--sf-text);
+  padding: 7px 10px;
+}
+#changelist .actions {
+  background: var(--sf-surface);
+  border-bottom: 1px solid var(--sf-line);
+  color: var(--sf-muted);
+}
+#changelist-filter {
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+#changelist-filter h2 {
+  background: var(--sf-surface-2);
+  color: var(--sf-gold);
+  font-size: 12px;
+  letter-spacing: 1.5px;
+}
+#changelist-filter h3 {
+  color: var(--sf-text);
+}
+#changelist-filter li.selected a {
+  color: var(--sf-gold-hi);
+  border-left-color: var(--sf-gold);
+}
+#changelist-filter a {
+  color: var(--sf-text-2);
+}
+.xfull,
+.paginator {
+  color: var(--sf-muted);
+}
+.paginator {
+  border-top: 1px solid var(--sf-line);
+  background: var(--sf-surface);
+  padding: 10px 14px;
+}
+.paginator a:link,
+.paginator a:visited {
+  background: var(--sf-surface-3);
+  color: var(--sf-text-2);
+  border-radius: 6px;
+}
+.paginator .this-page {
+  color: var(--sf-gold-hi);
+}
+.date-hierarchy {
+  color: var(--sf-muted);
+}
+
+/* 表单 */
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="tel"],
+input[type="search"],
+textarea,
+select,
+.vTextField {
+  background: var(--sf-bg);
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 8px;
+  color: var(--sf-text);
+  padding: 7px 10px;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--sf-gold);
+  outline: 2px solid var(--sf-gold-dim);
+}
+fieldset .form-row,
+.form-row {
+  border-bottom: 1px solid var(--sf-line);
+}
+.aligned label,
+.form-row label {
+  color: var(--sf-text-2);
+}
+.help,
+p.help,
+form .help,
+div.help {
+  color: var(--sf-muted);
+}
+.readonly {
+  color: var(--sf-text);
+}
+.submit-row {
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button {
+  border-radius: 8px;
+  font-weight: 600;
+  padding: 9px 16px;
+}
+.button.default,
+input[type="submit"].default,
+.submit-row input.default {
+  background: var(--sf-gold);
+  color: #1a1408;
+}
+.submit-row a.deletelink {
+  border-radius: 8px;
+}
+.object-tools a:link,
+.object-tools a:visited {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+ul.messagelist li {
+  border-radius: 10px;
+  color: var(--sf-text);
+  margin-bottom: 8px;
+  border: 1px solid var(--sf-line);
+}
+.errornote {
+  border-radius: 10px;
+  background: rgba(229, 122, 106, 0.12);
+  border-color: rgba(229, 122, 106, 0.4);
+}
+.errorlist li {
+  border-radius: 6px;
+}
+
+/* 主题切换按钮：后台固定为深色 */
+.theme-toggle {
+  display: none !important;
+}
+
+/* 登录页 */
+body.login {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(800px 400px at 50% 0%, rgba(217, 165, 91, 0.12), transparent 70%),
+    var(--sf-bg);
+}
+.login #container {
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-line);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.login #header {
+  padding: 20px 28px;
+}
+.login #content {
+  padding: 24px 28px 28px;
+}
+.login .submit-row {
+  border: 0;
+  background: transparent;
+  padding: 12px 0 0;
+}
+.login .submit-row input {
+  width: 100%;
+}
+
+/* 自定义列：状态徽标与进度条 */
+.sf-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.sf-ok {
+  color: var(--sf-green);
+  background: rgba(116, 198, 157, 0.12);
+  border-color: rgba(116, 198, 157, 0.3);
+}
+.sf-bad {
+  color: var(--sf-red);
+  background: rgba(229, 122, 106, 0.12);
+  border-color: rgba(229, 122, 106, 0.3);
+}
+.sf-running {
+  color: var(--sf-blue);
+  background: rgba(121, 174, 224, 0.12);
+  border-color: rgba(121, 174, 224, 0.3);
+}
+.sf-queued {
+  color: var(--sf-gold);
+  background: var(--sf-gold-dim);
+  border-color: rgba(217, 165, 91, 0.3);
+}
+.sf-idle {
+  color: var(--sf-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--sf-line-strong);
+}
+.sf-progress {
+  display: inline-block;
+  vertical-align: middle;
+  width: 90px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sf-surface-3);
+  overflow: hidden;
+}
+.sf-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #a8743a, var(--sf-gold-hi));
+}
+.sf-progress-num {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--sf-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  #header,
+  #content,
+  div.breadcrumbs {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
