@@ -56,7 +56,7 @@ export default function Jobs() {
                           ? "API 视频生成"
                           : j.kind === "llm"
                             ? "AI 剧本"
-                            : "视频合成"}
+                            : j.kind === "stitch" ? "视频拼接" : "视频合成"}
                   </strong>
                   <p>{j.stage}</p>
                   <div className="progress-track">

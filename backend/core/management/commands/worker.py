@@ -7,6 +7,7 @@ from django.db import OperationalError, close_old_connections
 from core.models import Job, WorkerHeartbeat, Script, Asset
 from core.queue import claim, update_job, log, resource_check
 from core.video import compose, Cancelled, check
+from core.stitch import stitch
 from core.gateway import llm, tts, GatewayError
 from core.video_api import generate as generate_video
 from core.validation import scenes_validate, require_text
@@ -227,6 +228,8 @@ class Command(BaseCommand):
                 log(job, "任务开始")
                 if job.kind == "compose":
                     result = compose(job, job.snapshot)
+                elif job.kind == "stitch":
+                    result = stitch(job, job.snapshot)
                 elif job.kind in ["video_api", "image_api"]:
                     result = generate_video(job, job.snapshot)
                 elif job.kind == "llm":

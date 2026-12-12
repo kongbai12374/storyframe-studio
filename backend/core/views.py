@@ -42,6 +42,7 @@ from .video_api import (
 from .gateway import encrypt, public_target, GatewayError
 from .queue import enqueue, ACTIVE
 from .storage import save_upload, safe_path
+from .stitch import prepare_stitch, source_jobs
 
 
 def asset_referenced(value, ident):
@@ -527,11 +528,17 @@ def canvas_run(request, ident):
 def jobs(request):
     if request.method == "GET":
         return page(
-            Job.objects.filter(user=request.user).order_by("-id"),
+            (source_jobs(request.user) if request.query_params.get("video_sources") == "1"
+             else Job.objects.filter(user=request.user)).order_by("-id"),
             request,
             JobSerializer,
         )
     kind = request.data.get("kind", "compose")
+    if kind == "stitch":
+        with transaction.atomic():
+            snapshot = prepare_stitch(request.user, request.data)
+            job = enqueue(request.user, kind, snapshot, request.data.get("idempotency_key"))
+        return Response(JobSerializer(job).data, status=202)
     if kind == "llm":
         snapshot = {
             "synopsis": require_text(request.data.get("synopsis"), "synopsis", 4000),
@@ -585,6 +592,9 @@ def job_detail(request, ident):
                     return Response(
                         {"detail": "任务仍被画布结果节点引用，请先解除关联"}, status=409
                     )
+            for inputs in Job.objects.filter(user=request.user, kind="stitch", status__in=ACTIVE).values_list("snapshot", flat=True):
+                if obj.pk in inputs.get("job_ids", []):
+                    return Response({"detail": "视频正在用于拼接，请等待任务完成"}, status=409)
             from .storage import job_output_files
 
             files = set(job_output_files(obj))
@@ -626,6 +636,11 @@ def job_retry(request, ident):
     if obj.status not in ["failed", "interrupted", "cancelled"]:
         raise ValidationError({"detail": "只有失败、中断或取消任务可重试"})
     snapshot = copy.deepcopy(obj.snapshot)
+    if obj.kind == "stitch":
+        with transaction.atomic():
+            snapshot = prepare_stitch(request.user, snapshot)
+            job = enqueue(request.user, obj.kind, snapshot, request.data.get("idempotency_key"))
+        return Response(JobSerializer(job).data, status=202)
     if (
         obj.kind in ["video_api", "image_api"]
         or obj.kind == "canvas"

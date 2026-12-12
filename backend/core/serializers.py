@@ -128,7 +128,7 @@ class JobSerializer(serializers.ModelSerializer):
                 ),
                 "limit_yuan": obj.snapshot.get("budget", {}).get("limit_yuan"),
             }
-        d["may_charge"] = obj.kind != "compose" or bool(obj.snapshot.get("use_tts"))
+        d["may_charge"] = obj.kind not in ["compose", "stitch"] or bool(obj.snapshot.get("use_tts"))
         d["result"] = {k: v for k, v in d["result"].items() if k != "path"}
         d["download_url"] = (
             f"/api/jobs/{obj.id}/download/"

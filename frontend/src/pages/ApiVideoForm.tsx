@@ -4,6 +4,7 @@ import { api, Asset, Page, Script, key } from "../api";
 import { useLoad } from "../hooks";
 import { Heading, ErrorBox } from "../components";
 import LocalCompose from "./LocalCompose";
+import VideoStitch from "./VideoStitch";
 type Provider = {
   id: number;
   name: string;
@@ -62,8 +63,13 @@ export default function ApiVideoForm() {
         >
           本地图片与字幕合成
         </button>
+        <button className={mode === "stitch" ? "primary" : ""} onClick={() => setMode("stitch")}>
+          拼接已有视频
+        </button>
       </div>
-      {mode === "local" ? (
+      {mode === "stitch" ? (
+        <VideoStitch />
+      ) : mode === "local" ? (
         <LocalCompose />
       ) : (
         <>
