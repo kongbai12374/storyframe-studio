@@ -6,6 +6,7 @@ import { useLoad } from "../hooks";
 import { Heading, ErrorBox, Empty, Pager } from "../components";
 export default function Assets() {
   const [page, setPage] = useState(1),
+    [category, setCategory] = useState(""),
     [kind, setKind] = useState(""),
     [q, setQ] = useState(""),
     [error, setError] = useState(""),
@@ -15,9 +16,9 @@ export default function Assets() {
   const load = useLoad(
     () =>
       api<Page<Asset>>(
-        `assets/?page=${page}&kind=${kind}&q=${encodeURIComponent(q)}`,
+        `assets/?page=${page}&kind=${kind}&tag=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}`,
       ),
-    [page, kind, q],
+    [page, kind, q, category],
   );
   async function upload(file?: File) {
     if (!file) return;
@@ -82,6 +83,10 @@ export default function Assets() {
         />
       </div>
       <div className="toolbar">
+        <select aria-label="资产分类" value={category} onChange={e => {setCategory(e.target.value); setPage(1)}}>
+          <option value="">全部分类</option>
+          {["角色","场景","道具","服装","音色","续拍"].map(t => <option key={t}>{t}</option>)}
+        </select>
         <input
           placeholder="搜索素材…"
           aria-label="搜索素材"
@@ -126,6 +131,14 @@ export default function Assets() {
                   {a.kind === "image" ? "图片" : "音频"} ·{" "}
                   {(a.size / 1024).toFixed(0)} KB · {a.tags || "未标记"}
                 </p>
+                <button className="text" onClick={async () => {
+                  const value = window.prompt("编辑标签，例如 角色、林晚、绿衣", a.tags);
+                  if(value === null) return;
+                  try {
+                    await api("assets/" + a.id + "/", "PATCH", {tags:value});
+                    load.reload();
+                  } catch(e) { setError((e as Error).message); }
+                }}>编辑标签</button>
                 <button
                   className="text danger"
                   onClick={async () => {

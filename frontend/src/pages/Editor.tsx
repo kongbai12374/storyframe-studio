@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import DirectorAssistant from "./DirectorAssistant";
 import { api, Asset, Page, Script, scene } from "../api";
 import { Heading, ErrorBox } from "../components";
 export default function Editor() {
@@ -73,6 +74,7 @@ export default function Editor() {
         </button>
         {!fresh && (
           <>
+            {!dirty && <Link className="button" to={"/compose?script="+id}>规划拍摄</Link>}
             <a className="button" href={`/api/scripts/${id}/export/`}>
               导出 Markdown
             </a>
@@ -117,6 +119,7 @@ export default function Editor() {
           />
         </label>
       </div>
+      <DirectorAssistant script={form} dirty={dirty} />
       <div className="section-title">
         <h2>分镜脚本</h2>
         <button

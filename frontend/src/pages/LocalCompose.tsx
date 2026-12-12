@@ -6,6 +6,7 @@ import { Heading, ErrorBox } from "../components";
 export default function Compose() {
   const [params] = useSearchParams(),
     [id, setId] = useState(params.get("script") || ""),
+    [pronunciation, setPronunciation] = useState(""),
     [tts, setTTS] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -60,6 +61,9 @@ export default function Compose() {
               />
               无上传音频的分镜使用我的 TTS 服务（可能产生费用）
             </label>
+            {tts && <label>本次配音词典 · 每行一条，区分大小写，字幕保留原文
+              <textarea rows={3} maxLength={1000} placeholder={"iM=一美\nIM=一美"} value={pronunciation} onChange={e => setPronunciation(e.target.value)} />
+            </label>}
             <p className="muted">
               不勾选时，没有上传音频的分镜会生成无配音视频，字幕仍正常显示。
             </p>
@@ -80,6 +84,7 @@ export default function Compose() {
                     kind: "compose",
                     script_id: Number(id),
                     use_tts: tts,
+                    pronunciation: tts ? pronunciation : "",
                     idempotency_key: key(),
                   });
                   nav("/jobs/" + j.id);

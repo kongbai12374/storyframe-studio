@@ -3061,3 +3061,11 @@ button.focus-toggle.on {
     letter-spacing: 0;
   }
 }
+
+.shot-plan { border:1px solid #8299b33d; padding:16px; border-radius:14px; margin:16px 0; background:#839bbc09 }
+.shot-plan .section-title {flex-wrap:wrap}
+.shot-list { max-height:320px; overflow:auto }
+.shot-list article {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #899cb42b}
+.shot-list article div {overflow-wrap:anywhere;white-space:pre-wrap}
+.shot-list small {display:block;opacity:.75;margin-top:6px}
+@media(max-width:600px){.shot-list article{grid-template-columns:1fr}.shot-plan{padding:10px}}

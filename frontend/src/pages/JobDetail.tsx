@@ -1,3 +1,4 @@
+import { saveTail } from "../tailFrame";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, Job, key, statuses } from "../api";
@@ -8,6 +9,8 @@ export default function JobDetail() {
     [error, setError] = useState("");
   const load = usePoll(() => api<Job>(`jobs/${id}/`), [id]);
   const j = load.data;
+  const player = useRef<HTMLVideoElement>(null);
+  const [capturing,setCapturing] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const retryKeys = useRef(new Map<string, string>());
 
@@ -52,6 +55,13 @@ export default function JobDetail() {
               进度 {j.progress}% · 已执行 {j.attempts} 次
             </p>
             <ErrorBox error={j.error} />
+            {j.error_code?.startsWith("GatewayHTTP") && <p className="muted">
+              供应商 HTTP {j.error_code.slice(11)} · {({
+                "401":"检查 API 密钥和访问权限", "403":"检查模型访问权限",
+                "402":"核对供应商余额", "429":"限流，请稍后恢复查询",
+                "400":"核对模型参数、时长与参考图", "422":"检查输入格式和模型约束"
+              } as Record<string,string>)[j.error_code.slice(11)] || "检查供应商服务状态，先核对原任务再决定是否重新生成"}
+            </p>}
             {j.remote_status?.task_id && (
               <p className="muted">
                 供应商任务ID：{j.remote_status.task_id} · 状态：
@@ -94,7 +104,7 @@ export default function JobDetail() {
                   <button
                     className="danger"
                     disabled={retrying}
-                    onClick={() => retry(true)}
+                    onClick={() => { if (confirm("将重新提交一次生成请求，可能再次计费。确定继续？")) retry(true); }}
                   >
                     重新生成（可能再次计费）
                   </button>
@@ -120,6 +130,9 @@ export default function JobDetail() {
                 >
                   查询原任务 / 核查后重试
                 </button>
+              )}
+              {j.result.script_id != null && (
+                <Link to={"/compose?script=" + j.result.script_id}>规划拍摄 →</Link>
               )}
               {j.result.script_id != null && (
                 <Link to={"/scripts/" + j.result.script_id}>
@@ -157,6 +170,7 @@ export default function JobDetail() {
             <div className="panel">
               <h2>作品已就绪</h2>
               <video
+                ref={player}
                 className="result-video"
                 controls
                 preload="metadata"
@@ -167,7 +181,17 @@ export default function JobDetail() {
                 href={j.download_url + "?download=1"}
               >
                 下载视频 ↓
-              </a>
+              </a>{" "}
+              <button disabled={capturing} onClick={async()=>{
+                if (!player.current || capturing) return;
+                setCapturing(true); setError("");
+                try {
+                  const asset=await saveTail(player.current,j.id);
+                  location.href="/compose?tail="+asset.id;
+                } catch(e) {setError((e as Error).message)}
+                finally {setCapturing(false)}
+              }}>{capturing?"正在读取末帧…":"保存末帧并续拍"}</button>
+              <p className="muted small">末帧将存入素材库并作为第一张参考图，确认提交前不会生成新视频。</p>
             </div>
           )}
           <div className="panel">

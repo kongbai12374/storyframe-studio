@@ -4,6 +4,7 @@ import { api, Asset, Page, Script, key } from "../api";
 import { useLoad } from "../hooks";
 import { Heading, ErrorBox } from "../components";
 import LocalCompose from "./LocalCompose";
+import ShotPlan from "./ShotPlan";
 import VideoStitch from "./VideoStitch";
 type Provider = {
   id: number;
@@ -14,6 +15,7 @@ type Provider = {
 };
 export default function ApiVideoForm() {
   const [mode, setMode] = useState("api"),
+    [selectedScript, setSelectedScript] = useState(""),
     [prompt, setPrompt] = useState(""),
     [provider, setProvider] = useState(""),
     [images, setImages] = useState<number[]>([]),
@@ -32,7 +34,16 @@ export default function ApiVideoForm() {
   const audioAssets = useLoad(() => api<Page<Asset>>("assets/?kind=audio&limit=100"));
   const choices =
     providers.data?.filter((p) => p.service === "video" && p.active) || [];
+  const tail = Number(params.get("tail"));
+  const selected = scripts.data?.results.find(s => s.id === Number(selectedScript));
+  useEffect(() => {
+    if (Number.isSafeInteger(tail) && tail > 0) {
+      setImages([tail]);
+      setPrompt("从参考图 1 的姿态和构图自然续拍，保持人物外貌、光线和动作方向一致。");
+    }
+  }, [tail]);
   function useScript(id: string) {
+    setSelectedScript(id);
     const s = scripts.data?.results.find((s) => s.id === Number(id));
     if (s)
       setPrompt(
@@ -130,7 +141,7 @@ export default function ApiVideoForm() {
               <label>
                 从剧本提取提示词（可选）
                 <select
-                  defaultValue=""
+                  value={selectedScript}
                   onChange={(e) => useScript(e.target.value)}
                 >
                   <option value="">手动输入提示词</option>
@@ -141,6 +152,12 @@ export default function ApiVideoForm() {
                   ))}
                 </select>
               </label>
+              {selected && <ShotPlan script={selected} apply={(text,duration,image,audio)=>{
+                setPrompt(text);
+                setSeconds(duration);
+                setImages(Array.from(new Set([...(tail>0 && images.includes(tail)?[tail]:[]), ...(image?[image]:[])])));
+                setAudios(audio?[audio]:[]);
+              }} />}
               <label>
                 视频提示词
                 <textarea
@@ -222,7 +239,7 @@ export default function ApiVideoForm() {
                 <ol className="reference-order">
                   {images.map((id, i) => (
                     <li key={id}>
-                      {assets.data?.results.find((a) => a.id === id)?.name}
+                      {assets.data?.results.find((a) => a.id === id)?.name || "素材 #" + id}
                       <button
                         type="button"
                         aria-label={`参考图${i + 1}前移`}
