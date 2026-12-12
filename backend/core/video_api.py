@@ -682,7 +682,7 @@ def generate(job, snapshot):
                     + "；未自动重复提交"
                 )
             log(job, "生成任务已提交供应商；后续查询不会再次提交生成请求")
-        else:
+        elif "poll_after" not in state:
             log(job, "恢复查询原供应商任务，不重新提交视频生成请求")
         deadline = time.monotonic() + 720
         while True:
