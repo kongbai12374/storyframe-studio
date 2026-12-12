@@ -560,6 +560,9 @@ def jobs(request):
             for s in scenes
         ):
             raise ValidationError({"detail": "音频超过对应分镜时长"})
+        if request.data.get("use_tts") is True:
+            from .pronunciation import apply_dictionary
+            apply_dictionary(scenes, request.data.get("pronunciation", ""))
         snapshot = {
             "script_id": script.id,
             "revision": script.revision,
@@ -620,9 +623,13 @@ def job_detail(request, ident):
 def job_cancel(request, ident):
     obj = owned(Job, ident, request.user)
     with transaction.atomic():
-        Job.objects.filter(pk=obj.pk, status="queued").update(
-            status="cancelled", stage="已取消", completed_at=timezone.now()
-        )
+        queued = Job.objects.filter(pk=obj.pk, status="queued")
+        waiting = queued.filter(remote_state__has_key="poll_after").first()
+        if waiting:
+            state = dict(waiting.remote_state, cancel_pending=True, poll_after=0)
+            queued.update(remote_state=state, stage="正在取消供应商任务")
+        else:
+            queued.update(status="cancelled", stage="已取消", completed_at=timezone.now())
         Job.objects.filter(pk=obj.pk, status="running").update(
             status="cancel_requested", stage="正在取消"
         )
@@ -662,7 +669,10 @@ def job_retry(request, ident):
         elif obj.kind == "canvas" and obj.remote_state.get("flow"):
             snapshot["resume_remote_state"] = copy.deepcopy(obj.remote_state)
         elif obj.remote_state.get("task_id"):
-            snapshot["resume_remote_state"] = copy.deepcopy(obj.remote_state)
+            snapshot["resume_remote_state"] = {
+                k: v for k, v in obj.remote_state.items()
+                if k not in ("cancel_pending", "poll_after", "poll_failures", "cancellation")
+            }
         elif obj.remote_state.get("submission_state") in ["sending", "accepted"]:
             raise ValidationError(
                 {"detail": "原提交结果未知，请先核查供应商；重新生成需显式new_generation确认"}

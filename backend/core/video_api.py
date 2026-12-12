@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from .models import Provider, Profile, AIRequest, Job, Asset
 from .gateway import public_target, PinnedHTTPS, decrypt, GatewayError
-from .queue import update_job, resource_check, log
+from .queue import defer_poll, update_job, resource_check, log
 from .storage import safe_path, probe
 from .video import check, Cancelled
 
@@ -536,6 +536,11 @@ def generate(job, snapshot):
         raise GatewayError("之前的提交结果未知，请先核查供应商记录；平台不会重复提交")
     try:
         check(job)
+        cooperative = getattr(job, "_cooperative", False) and config["mode"] == "async"
+        if cooperative and state.get("cancel_pending"):
+            raise Cancelled()
+        if cooperative and job.started_at and (timezone.now() - job.started_at).total_seconds() > 1800:
+            raise GatewayError("供应商等待超过30分钟，已保留任务ID，可恢复查询")
         if not state.get("task_id"):
             variables = {
                 "model": frozen["model"],
@@ -687,7 +692,19 @@ def generate(job, snapshot):
                 path = config["poll_path"].replace(
                     "{{task_id}}", quote(state["task_id"], safe="")
                 )
-                response = transport(job, provider, frozen, path)
+                try:
+                    response = transport(job, provider, frozen, path)
+                except GatewayError as exc:
+                    failures = state.get("poll_failures", 0)
+                    if (not cooperative or failures >= 3 or
+                            getattr(exc, "http_status", None) not in (429, 500, 502, 503, 504)):
+                        raise
+                    delay = min(120, config["poll_seconds"] * 2 ** (failures + 1))
+                    state["poll_failures"] = failures + 1
+                    persist(job, state)
+                    log(job, f"查询暂时失败 HTTP {exc.http_status}，{delay} 秒后仅重试查询")
+                    defer_poll(job, delay, job.progress)
+                state.pop("poll_failures", None)
             raw_status = extract(response, config["status_field"], "")
             status = str(raw_status).lower()
             state["status"] = status[:80]
@@ -745,6 +762,8 @@ def generate(job, snapshot):
                 raise GatewayError(
                     "供应商任务仍未结束，已保存原任务ID，可稍后查询原任务"
                 )
+            if cooperative:
+                defer_poll(job, config["poll_seconds"], progress)
             for _ in range(config["poll_seconds"]):
                 check(job)
                 time.sleep(1)

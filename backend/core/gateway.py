@@ -134,7 +134,7 @@ def llm(user, synopsis, style):
     template = PromptTemplate.objects.filter(name=style).first()
     prompt = (
         (template.prompt if template else "编写适合短视频的中文剧本。")
-        + " 只返回JSON对象，字段title与scenes。scenes为1至12项，字段description、dialogue、duration(1至60秒)，总时长最多60秒。"
+        + " 只返回JSON对象，字段title与scenes。scenes为1至12项，字段description、dialogue、duration(1至60秒)，总时长最多60秒。每镜建议3至10秒。按梗概中的时长与镜头数要求规划，首镜建立冲突，结尾回收伏笔。description写清景别、运镜、人物动作与衔接姿态，跨镜保持人物外貌、服饰、道具和光线连续。dialogue只写可直接朗读的台词，按每秒约四个汉字控制长度，无台词留空。"
     )
     p = provider_for(user, "llm")
     raw = request_provider(

@@ -59,11 +59,29 @@ def enqueue(user, kind, snapshot, key):
         )
 
 
+class PollDeferred(Exception):
+    """The supplier owns the task. No local execution slot is needed yet."""
+
+
+def defer_poll(job, delay, progress):
+    state = dict(job.remote_state, poll_after=time.time() + delay)
+    if not update_job(job, remote_state=state, status="queued", lease_owner="",
+                      stage="供应商生成中 · 等待下次查询", progress=progress):
+        from .video import Cancelled
+        raise Cancelled()
+    raise PollDeferred()
+
+
 def claim(owner):
     with transaction.atomic():
         if Job.objects.filter(status__in=["running", "cancel_requested"]).exists():
             return None
-        job = Job.objects.filter(status="queued").order_by("id").first()
+        # Admission limits the queue to ten. Read only scheduling fields while idle.
+        pending = Job.objects.filter(status="queued").order_by("id").only(
+            "id", "remote_state", "started_at", "attempts"
+        )
+        now = time.time()
+        job = next((j for j in pending if j.remote_state.get("poll_after", 0) <= now), None)
         if not job:
             return None
         n = Job.objects.filter(pk=job.pk, status="queued").update(
@@ -71,8 +89,8 @@ def claim(owner):
             stage="准备中",
             lease_owner=owner,
             heartbeat_at=timezone.now(),
-            started_at=timezone.now(),
-            attempts=job.attempts + 1,
+            started_at=job.started_at or timezone.now(),
+            attempts=job.attempts if job.started_at else job.attempts + 1,
         )
         if n:
             return Job.objects.get(pk=job.pk)

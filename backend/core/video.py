@@ -101,7 +101,7 @@ def compose(job, snapshot):
                 update_job(job, stage=f"配音 {i+1}")
                 check(job)
                 audio_path = tmp / f"audio{i}.wav"
-                audio_path.write_bytes(tts(job.user, scene["dialogue"]))
+                audio_path.write_bytes(tts(job.user, scene.get("spoken", scene["dialogue"])))
                 check(job)
                 if float(probe(audio_path)["format"]["duration"]) > duration + 0.15:
                     raise ValueError("生成的配音超过分镜时长，请调整后重试")

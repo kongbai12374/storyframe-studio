@@ -384,3 +384,61 @@ def test_complete_adapter_downloads_real_mp4_fixture(video, context):
         response.status_code == 200 and b"".join(response.streaming_content) == payload
     )
     assert sum(method == "POST" for method, host, path in calls) == 1
+
+
+def test_cooperative_video_releases_slot_and_resumes_without_charge(video):
+    from core.queue import claim, PollDeferred
+    from django.utils import timezone
+    _, snapshot, job = video
+    job._cooperative = True
+    job.started_at = timezone.now()
+    job.attempts = 1
+    job.save()
+    with patch("core.video_api.transport", return_value={"id": "paid", "status": "running"}) as send:
+        with pytest.raises(PollDeferred):
+            generate(job, snapshot)
+        assert send.call_count == 1
+    job.refresh_from_db()
+    assert job.status == "queued" and job.remote_state["task_id"] == "paid"
+    assert claim("other") is None
+    short = Job.objects.create(user=job.user, kind="llm", status="queued",
+                               idempotency_key="fast-job-test")
+    assert claim("other").pk == short.pk
+    short.delete()
+    for attempt in range(2):
+        job.refresh_from_db()
+        job.remote_state["poll_after"] = 0
+        job.save()
+        resumed = claim("new-owner")
+        assert resumed.attempts == 1 and resumed.started_at == job.started_at
+        resumed._start = time.monotonic()
+        resumed._cooperative = True
+        with patch("core.video_api.transport") as poll:
+            if not attempt:
+                err = GatewayError("busy")
+                err.http_status = 429
+                poll.side_effect = err
+                with pytest.raises(PollDeferred):
+                    generate(resumed, snapshot)
+                assert resumed.remote_state["poll_failures"] == 1
+            else:
+                poll.return_value = {"status": "completed", "video_url": "https://example.com/x"}
+                with patch("core.video_api.download", return_value={"path": "done.mp4"}):
+                    assert generate(resumed, snapshot)["path"] == "done.mp4"
+            assert poll.call_count == 1 and len(poll.call_args.args) == 4
+            assert poll.call_args.args[3].endswith("/paid")
+
+
+def test_deferred_cancel_does_not_generate(video, context):
+    from core.queue import claim
+    _, snapshot, job = video
+    job.status = "queued"
+    job.remote_state = {"task_id": "old", "poll_after": time.time() + 100}
+    job.save()
+    assert context[2].post(f"/api/jobs/{job.id}/cancel/").status_code == 200
+    job = claim("worker")
+    job._cooperative = True
+    job._start = time.monotonic()
+    with patch("core.video_api.transport") as transport_mock, pytest.raises(Cancelled):
+        generate(job, snapshot)
+    transport_mock.assert_not_called()

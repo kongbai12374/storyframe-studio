@@ -1,11 +1,11 @@
-import fcntl, os, time, uuid, signal, shutil, threading
+import os, time, uuid, signal, shutil, threading
 from pathlib import Path
 from django.core.management.base import BaseCommand
 from django.conf import settings
 from django.utils import timezone
 from django.db import OperationalError, close_old_connections
 from core.models import Job, WorkerHeartbeat, Script, Asset
-from core.queue import claim, update_job, log, resource_check
+from core.queue import PollDeferred, claim, update_job, log, resource_check
 from core.video import compose, Cancelled, check
 from core.stitch import stitch
 from core.gateway import llm, tts, GatewayError
@@ -156,6 +156,7 @@ class Command(BaseCommand):
     help = "Single persistent queue worker"
 
     def handle(self, *args, **options):
+        import fcntl
         lock = open(settings.DATA_DIR / "worker.lock", "a")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -225,7 +226,9 @@ class Command(BaseCommand):
             job._start = time.monotonic()
             result = {}
             try:
-                log(job, "任务开始")
+                job._cooperative = job.kind in ("video_api", "image_api")
+                if "poll_after" not in job.remote_state:
+                    log(job, "任务开始")
                 if job.kind == "compose":
                     result = compose(job, job.snapshot)
                 elif job.kind == "stitch":
@@ -251,6 +254,8 @@ class Command(BaseCommand):
                 ):
                     raise Cancelled()
                 log(job, "任务完成")
+            except PollDeferred:
+                continue
             except Cancelled:
                 if result.get("path"):
                     safe_path(result["path"]).unlink(missing_ok=True)
@@ -278,7 +283,8 @@ class Command(BaseCommand):
                     status="failed",
                     stage="失败",
                     error=message,
-                    error_code=type(e).__name__,
+                    error_code=(f"GatewayHTTP{e.http_status}" if isinstance(e, GatewayError)
+                                and getattr(e, "http_status", None) else type(e).__name__),
                     completed_at=timezone.now(),
                 )
                 log(job, message)
