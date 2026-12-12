@@ -1,3 +1,4 @@
+import FlowStart from "../FlowStart";
 import { useDeletion } from "../deletion";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -30,10 +31,11 @@ export default function Canvases() {
     <>
       <Heading
         title="创作画布"
-        subtitle="把故事、画面与声音连接起来。在一张画布上，看见创作的全貌。"
+        subtitle="选择完整流程自动连好六个节点，或从空白画布自由编排。"
       >
+        <FlowStart/>
         <button
-          className="primary"
+          className="subtle"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
@@ -49,7 +51,7 @@ export default function Canvases() {
             }
           }}
         >
-          ＋ 新建画布
+          空白画布
         </button>
       </Heading>
       <ErrorBox error={error || load.error} />

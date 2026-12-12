@@ -61,21 +61,21 @@ export default function ApiVideoForm() {
   }, [scripts.data]);
   return (
     <>
-      <div className="toolbar">
+      <div className="studio-tabs" aria-label="视频制作模式">
         <button
           className={mode === "api" ? "primary" : ""}
           onClick={() => setMode("api")}
         >
-          用户 API 视频生成
+          AI 视频
         </button>
         <button
           className={mode === "local" ? "primary" : ""}
           onClick={() => setMode("local")}
         >
-          本地图片与字幕合成
+          图片与字幕合成
         </button>
         <button className={mode === "stitch" ? "primary" : ""} onClick={() => setMode("stitch")}>
-          拼接已有视频
+          视频拼接
         </button>
       </div>
       {mode === "stitch" ? (
@@ -85,14 +85,14 @@ export default function ApiVideoForm() {
       ) : (
         <>
           <Heading
-            title="使用自己的 API 生成视频"
-            subtitle="选择供应商、编写提示词，由你的 API 生成视频，工作室负责查询进度与保存结果。"
+            title="视频工作室"
+            subtitle="从剧本选取分镜，或直接输入画面描述。支持参考图片和音频。"
           />
           <ErrorBox
             error={error || providers.error || scripts.error || assets.error}
           />
           <div className="panel compose-panel">
-            <h2>视频生成参数</h2>
+            <h2>镜头设置</h2>
             {!choices.length && (
               <p className="error">
                 尚未配置视频生成API。
@@ -169,6 +169,11 @@ export default function ApiVideoForm() {
                   placeholder="描述人物、场景、动作、镜头运动和画面风格…"
                 />
               </label>
+              <div className="chips">
+                <small>{prompt.length} / 4000 字</small>
+                <small>参考图 {images.length} / 9</small>
+                <small>音频 {audios.length} / 3</small>
+              </div>
               <div className="form-row">
                 <label>
                   生成时长（秒）

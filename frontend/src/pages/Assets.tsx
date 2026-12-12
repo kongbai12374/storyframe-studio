@@ -50,13 +50,8 @@ export default function Assets() {
     <>
       <Heading
         title="素材库"
-        subtitle="收集画面与声音，为每一个分镜找到灵感。"
-      />
-      <p>
-        <Link className="button primary" to="/images">
-          ＋ 文生图
-        </Link>
-      </p>
+        subtitle="上传图片和音频，按角色、场景、道具或音色筛选。"
+      ><Link className="button primary" to="/images">＋ 生成图片</Link></Heading>
       <div
         className="upload-zone"
         onDragOver={(e) => e.preventDefault()}

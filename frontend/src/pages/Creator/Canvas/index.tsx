@@ -1,3 +1,5 @@
+import FlowStart from "../../../FlowStart";
+import { arrange } from "../../../workflow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
@@ -24,7 +26,13 @@ import {
   PROPS_COLLAPSED_KEY,
 } from "../../../hooks";
 import AudioPicker from "./AudioPicker";
-import { configureReferenceVoice, referenceVoice, type Data, type StudioNode, type Document } from "./audioGraph";
+import {
+  configureReferenceVoice,
+  referenceVoice,
+  type Data,
+  type StudioNode,
+  type Document,
+} from "./audioGraph";
 
 type Project = {
   id: number;
@@ -75,7 +83,7 @@ function StudioCard({ data, selected }: NodeProps<StudioNode>) {
           (data.entity_id ? "已关联 #" + data.entity_id : "点击节点配置内容")}
       </p>
       {["llm", "tts", "video_api", "image_api"].includes(data.kind) && (
-        <small>执行时使用已配置的服务</small>
+        <small>执行时调用 AI 服务</small>
       )}
       {data.run_status && (
         <small className="node-run-status">
@@ -130,13 +138,13 @@ export default function Canvas() {
     [job, setJob] = useState<Job | null>(null),
     [submitting, setSubmitting] = useState(false),
     [uploadingAudio, setUploadingAudio] = useState(false);
-  const [navCollapsed, setNavCollapsed] = usePersistentToggle(NAV_COLLAPSED_KEY),
+  const [navCollapsed, setNavCollapsed] =
+      usePersistentToggle(NAV_COLLAPSED_KEY),
     [paletteCollapsed, setPaletteCollapsed] = usePersistentToggle(
       PALETTE_COLLAPSED_KEY,
     ),
-    [propsCollapsed, setPropsCollapsed] = usePersistentToggle(
-      PROPS_COLLAPSED_KEY,
-    );
+    [propsCollapsed, setPropsCollapsed] =
+      usePersistentToggle(PROPS_COLLAPSED_KEY);
   const focusMode = navCollapsed && paletteCollapsed && propsCollapsed;
   function toggleFocus() {
     const next = !focusMode;
@@ -173,7 +181,9 @@ export default function Canvas() {
       setSaveState("已保存");
       setError("");
       setLoaded(true);
-      if (p.latest_job_id) setJob(await api<Job>(`jobs/${p.latest_job_id}/`));
+      setJob(
+        p.latest_job_id ? await api<Job>(`jobs/${p.latest_job_id}/`) : null,
+      );
     } catch (e) {
       setError((e as Error).message);
     }
@@ -303,6 +313,18 @@ export default function Canvas() {
     mutate({ ...doc, nodes: [...doc.nodes, n] });
     setSelected(n.id);
   }
+  function layout() {
+    try {
+      mutate(arrange(doc));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          instance.current?.fitView({ padding: 0.15, duration: 250 }),
+        ),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
   function undo() {
     const previous = history.current.pop();
     if (previous) {
@@ -329,15 +351,22 @@ export default function Canvas() {
     try {
       mutate(configureReferenceVoice(current.current, target, patch, key));
       setError("");
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
   function acceptReference(target: string, asset: Asset) {
     setAssets((items) => [asset, ...items.filter((a) => a.id !== asset.id)]);
     const targetNode = current.current.nodes.find((n) => n.id === target);
-    const existing = targetNode?.data.kind === "tts" ? targetNode : referenceVoice(current.current, target);
+    const existing =
+      targetNode?.data.kind === "tts"
+        ? targetNode
+        : referenceVoice(current.current, target);
     configureVoice(target, {
       entity_id: asset.id,
-      ...(!existing?.data.provider_id ? {provider_id: videoProviders.find((p) => p.service === "tts")?.id} : {}),
+      ...(!existing?.data.provider_id
+        ? { provider_id: videoProviders.find((p) => p.service === "tts")?.id }
+        : {}),
     });
   }
   function removeSelected() {
@@ -355,7 +384,55 @@ export default function Canvas() {
     job && ["queued", "running", "cancel_requested"].includes(job.status),
   );
   async function execute(only = false) {
-    if (uploadingAudio) { setError("请等待参考音频上传完成后再执行"); return; }
+    if (!loaded || !doc.nodes.length) {
+      setError("请先添加节点");
+      return;
+    }
+    const wanted = new Set(
+      only && selected
+        ? [selected]
+        : doc.nodes.filter((n) => n.data.kind === "result").map((n) => n.id),
+    );
+    if (!wanted.size) doc.nodes.forEach((n) => wanted.add(n.id));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const edge of doc.edges)
+        if (wanted.has(edge.target) && !wanted.has(edge.source)) {
+          wanted.add(edge.source);
+          changed = true;
+        }
+    }
+    const paid = doc.nodes.filter(
+      (n) =>
+        wanted.has(n.id) &&
+        ["llm", "video_api", "tts", "image_api"].includes(n.data.kind),
+    );
+    const missing = paid.find((n) =>
+      n.data.kind === "llm"
+        ? !videoProviders.some((p) => p.service === "llm")
+        : !videoProviders.some((p) => p.id === n.data.provider_id),
+    );
+    if (missing) {
+      setSelected(missing.id);
+      setPropsCollapsed(false);
+      setError("请先为「" + missing.data.label + "」配置可用的 AI 服务");
+      return;
+    }
+    if (
+      paid.length &&
+      !window.confirm(
+        "将执行 " +
+          paid.length +
+          " 个可能计费的 AI 节点，包含上游依赖。\n" +
+          paid.map((n) => n.data.label).join("、") +
+          "\n费用由供应商结算。确认提交？",
+      )
+    )
+      return;
+    if (uploadingAudio) {
+      setError("请等待参考音频上传完成后再执行");
+      return;
+    }
     if (executing || submitting) {
       setError("当前流程尚未结束，请等待完成或先取消，避免重复收费");
       return;
@@ -395,7 +472,12 @@ export default function Canvas() {
               : a.kind === node.data.kind,
           )
         : scripts;
-  const voice = node?.data.kind === "tts" ? node : node?.data.kind === "voiceover" ? referenceVoice(doc, node.id) : undefined;
+  const voice =
+    node?.data.kind === "tts"
+      ? node
+      : node?.data.kind === "voiceover"
+        ? referenceVoice(doc, node.id)
+        : undefined;
   return (
     <div className="canvas-workspace">
       <div className="canvas-top">
@@ -417,6 +499,10 @@ export default function Canvas() {
           </span>
         </div>
         <div className="actions">
+          <FlowStart before={save} label="完整流程" />
+          <button disabled={!doc.nodes.length || listMode} onClick={layout}>
+            整理布局
+          </button>
           <button
             className={focusMode ? "focus-toggle on" : "focus-toggle"}
             aria-pressed={focusMode}
@@ -431,7 +517,13 @@ export default function Canvas() {
           <button onClick={() => save().catch(() => {})}>保存</button>
           <button
             className="primary"
-            disabled={submitting || executing || uploadingAudio}
+            disabled={
+              !loaded ||
+              !doc.nodes.length ||
+              submitting ||
+              executing ||
+              uploadingAudio
+            }
             onClick={() => execute(false)}
           >
             {submitting ? "提交中…" : executing ? "流程执行中…" : "▶ 执行流程"}
@@ -448,11 +540,7 @@ export default function Canvas() {
               api<
                 { id: number; name: string; service: string; active: boolean }[]
               >("providers/")
-                .then((r) =>
-                  setVideoProviders(
-                    r.filter((p) => p.service === "video" && p.active),
-                  ),
-                )
+                .then((r) => setVideoProviders(r.filter((p) => p.active)))
                 .catch((e) => setError(e.message));
             }}
           >
@@ -549,12 +637,20 @@ export default function Canvas() {
                 edges={doc.edges}
                 nodeTypes={nodeTypes}
                 defaultViewport={doc.viewport}
+                fitView={new URLSearchParams(window.location.search).has("fit")}
+                fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+                defaultEdgeOptions={{
+                  style: { stroke: "#9ba9c5", strokeWidth: 2.2 },
+                }}
                 minZoom={0.1}
                 maxZoom={4}
                 onInit={(i) => {
                   instance.current = i;
                 }}
-                onNodeClick={(_, n) => setSelected(n.id)}
+                onNodeClick={(_, n) => {
+                  setSelected(n.id);
+                  if (propsCollapsed && !focusMode) setPropsCollapsed(false);
+                }}
                 onPaneClick={() => setSelected(null)}
                 onNodesChange={(changes) => {
                   const base = current.current;
@@ -600,13 +696,18 @@ export default function Canvas() {
               >
                 <Background gap={22} color="#2a3038" />
                 <Controls />
-                <MiniMap pannable zoomable nodeColor="#3a414b" maskColor="rgba(0,0,0,0.55)" />
+                <MiniMap
+                  pannable
+                  zoomable
+                  nodeColor="#3a414b"
+                  maskColor="rgba(0,0,0,0.55)"
+                />
                 {!doc.nodes.length && (
                   <div className="canvas-empty">
                     <span>⌘</span>
-                    <h2>给想法一个展开的地方</h2>
+                    <h2>从故事开始搭建</h2>
                     <p>
-                      从左侧添加剧本、素材和视频合成节点，连接你的创作流程。
+                      点击顶部「完整流程」新建带连线的画布，或从左侧添加单个节点。
                     </p>
                   </div>
                 )}
@@ -669,32 +770,85 @@ export default function Canvas() {
               )}
               {["tts", "voiceover"].includes(node.data.kind) && (
                 <>
-                  <AudioPicker key={node.id} label="参考音频（音色）" assets={assets}
-                    value={voice?.data.entity_id} disabled={executing || submitting || uploadingAudio}
+                  <AudioPicker
+                    key={node.id}
+                    label="参考音频（音色）"
+                    assets={assets}
+                    value={voice?.data.entity_id}
+                    disabled={executing || submitting || uploadingAudio}
                     onBusyChange={setUploadingAudio}
-                    onSelect={(entity_id) => configureVoice(node.id, {entity_id})}
-                    onUploaded={(asset) => acceptReference(node.id, asset)} />
-                  <label>配音 API 服务
-                    <select value={voice?.data.provider_id || ""} disabled={executing || submitting || uploadingAudio}
-                      onChange={(e) => configureVoice(node.id, {provider_id: Number(e.target.value) || undefined})}>
+                    onSelect={(entity_id) =>
+                      configureVoice(node.id, { entity_id })
+                    }
+                    onUploaded={(asset) => acceptReference(node.id, asset)}
+                  />
+                  <label>
+                    配音 API 服务
+                    <select
+                      value={voice?.data.provider_id || ""}
+                      disabled={executing || submitting || uploadingAudio}
+                      onChange={(e) =>
+                        configureVoice(node.id, {
+                          provider_id: Number(e.target.value) || undefined,
+                        })
+                      }
+                    >
                       <option value="">选择已启用的配音服务</option>
-                      {videoProviders.filter((p) => p.service === "tts").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {videoProviders
+                        .filter((p) => p.service === "tts")
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
                     </select>
                   </label>
-                  <p className="muted small">参考音频用于模仿音色，上传后不会直接作为成片旁白播放。点击执行才会调用配音服务；留空文本时读取连接剧本的台词。</p>
-                  {node.data.kind === "voiceover" && <>
-                    <label>配音文本<textarea rows={4} maxLength={500} value={voice?.data.text || ""}
-                      disabled={executing || submitting || uploadingAudio} placeholder="输入希望用参考音色朗读的内容，或留空使用剧本台词"
-                      onChange={(e) => configureVoice(node.id, {text: e.target.value})} /></label>
-                    {!voice && <p className="muted small">上传或选择参考音频后，将自动添加并连接AI配音节点，替换当前合成的音频输入，原素材保留。</p>}
-                  </>}
+                  <p className="muted small">
+                    参考音频用于模仿音色，上传后不会直接作为成片旁白播放。点击执行才会调用配音服务；留空文本时读取连接剧本的台词。
+                  </p>
+                  {node.data.kind === "voiceover" && (
+                    <>
+                      <label>
+                        配音文本
+                        <textarea
+                          rows={4}
+                          maxLength={500}
+                          value={voice?.data.text || ""}
+                          disabled={executing || submitting || uploadingAudio}
+                          placeholder="输入希望用参考音色朗读的内容，或留空使用剧本台词"
+                          onChange={(e) =>
+                            configureVoice(node.id, { text: e.target.value })
+                          }
+                        />
+                      </label>
+                      {!voice && (
+                        <p className="muted small">
+                          上传或选择参考音频后，将自动添加并连接AI配音节点，替换当前合成的音频输入，原素材保留。
+                        </p>
+                      )}
+                    </>
+                  )}
                 </>
               )}
               {node.data.kind === "image_api" && (
-                <label>图片 API 服务
-                  <select value={node.data.provider_id || ""} onChange={(e) => update({provider_id: Number(e.target.value) || undefined})}>
+                <label>
+                  图片 API 服务
+                  <select
+                    value={node.data.provider_id || ""}
+                    onChange={(e) =>
+                      update({
+                        provider_id: Number(e.target.value) || undefined,
+                      })
+                    }
+                  >
                     <option value="">选择已启用服务</option>
-                    {videoProviders.filter((p) => p.service === "image").map((p) => <option value={p.id} key={p.id}>{p.name}</option>)}
+                    {videoProviders
+                      .filter((p) => p.service === "image")
+                      .map((p) => (
+                        <option value={p.id} key={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
                   </select>
                 </label>
               )}
@@ -882,14 +1036,39 @@ export default function Canvas() {
           ) : (
             <>
               <p className="eyebrow">创作画布</p>
-              <h3>你的创作全景</h3>
+              <h3>流程概览</h3>
               <p className="muted">选择节点编辑属性，拖动端点连接流程。</p>
               <div className="canvas-help">
-                剧本 → 视频合成 → 结果
-                <br />
-                图片 → 视频合成
-                <br />
-                音频 → 视频合成
+                <strong>
+                  {doc.nodes.length} 个节点 · {doc.edges.length} 条连线
+                </strong>
+                <p>
+                  全图包含{" "}
+                  {
+                    doc.nodes.filter((n) =>
+                      ["llm", "image_api", "video_api", "tts"].includes(
+                        n.data.kind,
+                      ),
+                    ).length
+                  }{" "}
+                  个 AI 节点，执行可能计费。
+                </p>
+                {doc.nodes.map((n) => (
+                  <button
+                    className="outline-item"
+                    key={n.id}
+                    onClick={() => {
+                      setSelected(n.id);
+                      instance.current?.setCenter(
+                        n.position.x + 110,
+                        n.position.y + 85,
+                        { zoom: 1, duration: 240 },
+                      );
+                    }}
+                  >
+                    {n.data.label} <span>↗</span>
+                  </button>
+                ))}
               </div>
               <Link to="/settings">配置 AI 服务 ↗</Link>
             </>
@@ -972,7 +1151,7 @@ export default function Canvas() {
         <span>
           {doc.nodes.length} / 100 节点 · {doc.edges.length} / 200 连线
         </span>
-        <span>自动保存 · 串行执行 · 素材私有</span>
+        <span>自动保存 · 执行前请核对模型与费用</span>
       </div>
     </div>
   );

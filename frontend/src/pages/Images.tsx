@@ -24,9 +24,13 @@ export default function Images() {
   return (
     <>
       <Heading
-        title="文生图"
-        subtitle="生成角色、场景与分镜画面，保存到素材库后用于多图生视频。"
-      />
+        title="图像工作室"
+        subtitle="生成角色、场景与分镜画面，生成后自动入库，可继续制作视频。"
+      >
+        <Link className="button" to="/assets">
+          查看素材库 →
+        </Link>
+      </Heading>
       <ErrorBox error={error || providers.error} />
       <section className="panel compose-panel">
         {!choices.length && (
@@ -83,6 +87,23 @@ export default function Images() {
               placeholder="描述人物外观、服装、场景、构图和画面风格…"
             />
           </label>
+          <div className="chips" aria-label="构图快捷词">
+            {[
+              "角色定妆，三分之二侧面，柔光",
+              "场景远景，清晨逆光，空间纵深",
+              "道具特写，浅景深，真实材质",
+            ].map((t) => (
+              <button
+                type="button"
+                key={t}
+                onClick={() => setPrompt((prompt ? prompt + "，" : "") + t)}
+                disabled={prompt.length + t.length >= 4000}
+              >
+                ＋ {t.split("，")[0]}
+              </button>
+            ))}
+            <small>{prompt.length} / 4000</small>
+          </div>
           <div className="form-row">
             <label>
               图片尺寸
@@ -110,7 +131,9 @@ export default function Images() {
             每次最多4张。尺寸、张数及模型支持范围以供应商为准，接口映射需使用
             size 和 count 占位符。生成图片会优化为适合轻量视频制作的 JPEG 素材。
           </p>
-          <p className="muted small">提交后将调用所选供应商，费用以供应商账单为准。</p>
+          <p className="muted small">
+            提交后将调用所选供应商，费用以供应商账单为准。
+          </p>
           <button
             className="primary"
             disabled={busy || !provider || !prompt.trim()}

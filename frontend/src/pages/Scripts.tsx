@@ -45,7 +45,7 @@ export default function Scripts() {
     <>
       <Heading
         title="剧本与分镜"
-        subtitle="一句台词，一个镜头，让故事有迹可循。"
+        subtitle="选择风格生成分镜草稿，或手动编排画面、台词和时长。"
       >
         <Link className="primary button" to="/scripts/new">
           ＋ 新建剧本
@@ -53,7 +53,7 @@ export default function Scripts() {
       </Heading>
       <div className="ai-bar">
         <div>
-          <h3>从一个梗概，展开故事</h3>
+          <h3>AI 分镜草稿</h3>
           <p className="muted small">
             需配置自己的 LLM 服务，提交后可能产生供应商费用。
           </p>
@@ -62,7 +62,7 @@ export default function Scripts() {
           aria-label="故事梗概"
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
-          placeholder="例如：在雨夜重逢的两位老朋友…"
+          placeholder="输入主角、冲突与结局，例如两位老朋友在雨夜重逢，3 镜，共 15 秒。"
           maxLength={4000}
         />
         <select

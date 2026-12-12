@@ -174,8 +174,8 @@ export default function Settings() {
     <>
       <Heading
         title="账号与服务配置"
-        subtitle="连接自己的服务，让工作室按你的方式创作。"
-      />
+        subtitle="管理个人资料、模型接口与服务状态。"
+      ><div className="chips"><a className="button" href="#add-service">添加服务</a><a className="button" href="#services">已配置 {providers.data?.length??0}</a></div></Heading>
       <ErrorBox error={error || providers.error || user.error} />
       {message && (
         <p className="success" role="status">
@@ -228,7 +228,7 @@ export default function Settings() {
           </p>
           <p>API 调用次数余额：{user.data?.api_calls_remaining}</p>
         </section>
-        <section className="panel">
+        <section className="panel" id="add-service">
           <h2>{editing ? "编辑服务" : "添加 AI 服务"}</h2>
           <p className="muted small">
             支持 OpenAI 风格的 chat/completions 与 audio/speech
@@ -484,7 +484,7 @@ export default function Settings() {
           </form>
         </section>
       </div>
-      <section className="panel">
+      <section className="panel" id="services">
         <h2>已配置服务</h2>
         {providers.data?.length ? (
           providers.data.map((p) => (
@@ -500,6 +500,7 @@ export default function Settings() {
                 <button
                   onClick={() => {
                     setEditing(p.id);
+                    document.getElementById('add-service')?.scrollIntoView({behavior:'smooth'});
                     setTtsWorkflow(
                       p.service === "tts" &&
                         Boolean(
